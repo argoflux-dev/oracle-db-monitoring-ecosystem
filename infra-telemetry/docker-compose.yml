@@ -65,7 +65,15 @@ services:
     container_name: grafana
     restart: unless-stopped
     ports:
-      - "3000:3000"
+      # Loopback by default: the public address is served by a reverse proxy with TLS.
+      # Set GRAFANA_BIND=0.0.0.0 to publish Grafana (plain HTTP) on all interfaces.
+      - "${GRAFANA_BIND:-127.0.0.1}:3000:3000"
+    environment:
+      # Applied when the Grafana database is first created (empty grafana_data volume)
+      GF_SECURITY_ADMIN_PASSWORD: "${GRAFANA_ADMIN_PASSWORD:?GRAFANA_ADMIN_PASSWORD is required}"
+      GF_SERVER_ROOT_URL: "${GRAFANA_ROOT_URL:-http://localhost:3000}"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_USERS_AUTO_ASSIGN_ORG_ROLE: Viewer
     volumes:
       - grafana_data:/var/lib/grafana
       - ./grafana/provisioning:/etc/grafana/provisioning
@@ -74,6 +82,24 @@ services:
       - monitoring
     depends_on:
       - prometheus
+
+  # One-shot job: creates (or updates) a read-only Grafana user. Not started by "docker compose up";
+  # run it after Grafana is up:  docker compose run --rm grafana-init
+  grafana-init:
+    image: grafana/grafana:11.5.0
+    profiles: ["init"]
+    restart: "no"
+    entrypoint: ["/bin/bash", "/init-viewer.sh"]
+    environment:
+      GRAFANA_ADMIN_PASSWORD: "${GRAFANA_ADMIN_PASSWORD:-}"
+      GRAFANA_VIEWER_LOGIN: "${GRAFANA_VIEWER_LOGIN:-viewer}"
+      GRAFANA_VIEWER_PASSWORD: "${GRAFANA_VIEWER_PASSWORD:-}"
+    volumes:
+      - ./grafana/init-viewer.sh:/init-viewer.sh:ro
+    networks:
+      - monitoring
+    depends_on:
+      - grafana
 
 volumes:
   prometheus_data:

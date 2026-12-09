@@ -20,6 +20,9 @@
         vault_port: "{{ vault_secrets.vault_port | default(8200) }}"
         db_username: "{{ vault_secrets.db_username }}"
         db_password: "{{ vault_secrets.db_password }}"
+        grafana_admin_password: "{{ vault_secrets.grafana_admin_password }}"
+        grafana_viewer_login: "{{ vault_secrets.grafana_viewer_login | default('viewer') }}"
+        grafana_viewer_password: "{{ vault_secrets.grafana_viewer_password | default('') }}"
         oracle_db_host: "{{ vault_secrets.oracle_db_host }}"
         oracle_db_port: "{{ vault_secrets.oracle_db_port }}"
         oracle_db_service_name: "{{ vault_secrets.oracle_db_service_name }}"
@@ -64,6 +67,23 @@
         chdir: "{{ project_dir }}/infra-telemetry/"
       environment:
         VAULT_DEV_ROOT_TOKEN: "{{ vault_root_token }}"
+        GRAFANA_ADMIN_PASSWORD: "{{ grafana_admin_password }}"
+        GRAFANA_VIEWER_LOGIN: "{{ grafana_viewer_login }}"
+        GRAFANA_VIEWER_PASSWORD: "{{ grafana_viewer_password }}"
+        # Standalone default: Grafana on all interfaces. Set grafana_bind=127.0.0.1 in inventory.ini behind a proxy.
+        GRAFANA_BIND: "{{ grafana_bind | default('0.0.0.0') }}"
+        GRAFANA_ROOT_URL: "{{ grafana_root_url | default('http://localhost:3000') }}"
+
+    - name: 7.1. Creating the read-only Grafana user (only if grafana_viewer_password is set)
+      command:
+        cmd: docker compose run --rm grafana-init
+        chdir: "{{ project_dir }}/infra-telemetry/"
+      environment:
+        GRAFANA_ADMIN_PASSWORD: "{{ grafana_admin_password }}"
+        GRAFANA_VIEWER_LOGIN: "{{ grafana_viewer_login }}"
+        GRAFANA_VIEWER_PASSWORD: "{{ grafana_viewer_password }}"
+      when: grafana_viewer_password | length > 0
+      changed_when: false
 
     - name: 8. Waiting for Vault API to start
       wait_for:
