@@ -10,7 +10,7 @@
     # SSH user on the VPS. Default "ansible" (created by bootstrap.yml). A server managed by another
     # deployment may provide a restricted tunnel-only user: set tunnel_user=<name> in inventory.ini.
     vps_ssh_user: "{{ hostvars['vps-monitoring']['tunnel_user'] | default('ansible') }}"
-    vps_ssh_key: "{{ ansible_env.HOME }}/.ssh/MadMax2Argo_ed"
+    vps_ssh_key: "{{ ansible_env.HOME }}/.ssh/makc2argo_ed"
  
     # Ports on VPS (from inventory.ini)
     vault_remote_port: "{{ hostvars['vps-monitoring']['vault_port'] }}"
