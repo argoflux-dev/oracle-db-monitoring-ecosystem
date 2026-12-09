@@ -1,0 +1,96 @@
+---
+- name: Launching a local Oracle DB metrics exporter
+  hosts: localhost
+  become: false
+  vars_files:
+    - credentials.yml
+
+  vars:
+    vps_host: "{{ hostvars['vps-monitoring']['ansible_host'] }}"
+    # SSH user on the VPS. Default "ansible" (created by bootstrap.yml). A server managed by another
+    # deployment may provide a restricted tunnel-only user: set tunnel_user=<name> in inventory.ini.
+    vps_ssh_user: "{{ hostvars['vps-monitoring']['tunnel_user'] | default('ansible') }}"
+    vps_ssh_key: "{{ ansible_env.HOME }}/.ssh/MadMax2Argo_ed"
+ 
+    # Ports on VPS (from inventory.ini)
+    vault_remote_port: "{{ hostvars['vps-monitoring']['vault_port'] }}"
+    pushgateway_remote_port: "{{ hostvars['vps-monitoring']['pushgateway_port'] }}"
+ 
+    # Ports on local PC, tunnel hearing loopback only
+    vault_local_port: 8200
+    pushgateway_local_port: 9091
+
+  tasks:
+    - name: 1. Calculate the absolute path to the project root
+      set_fact:
+        project_root: "{{ playbook_dir | dirname }}"
+
+    - name: 2.1. We are looking for a running main.py process (agent-exporter)
+      shell: "ps aux | grep '[m]ain.py' | awk '{print $2}'"
+      register: running_processes
+      failed_when: false
+      changed_when: false
+
+    - name: 2.2. Terminate the process by PID
+      ansible.builtin.shell: "kill -9 {{ item }}"
+      loop: "{{ running_processes.stdout_lines }}"
+      when: running_processes.stdout_lines | length > 0
+      register: kill_result
+      changed_when: kill_result.rc == 0
+
+    # ---------------- SSH-tunnel ----------------
+    - name: 3.1. Stop a previously started tunnel (if any)
+      # Brackets around `[s]sh` — so that `pkill` doesn't kill its own shell.
+      shell: "pkill -f '[s]sh.*-L 127.0.0.1:{{ vault_local_port }}:127.0.0.1:{{ vault_remote_port }}'"
+      register: tunnel_kill
+      failed_when: false
+      changed_when: tunnel_kill.rc == 0
+ 
+    - name: 3.2. Check whether autossh is installed (auto-reconnect)
+      shell: "command -v autossh"
+      register: autossh_check
+      failed_when: false
+      changed_when: false
+ 
+    - name: 3.3. Choose the tunnel binary
+      set_fact:
+        tunnel_bin: "{{ 'autossh -M 0' if autossh_check.rc == 0 else 'ssh' }}"
+ 
+    - name: 3.4. Open the SSH tunnel to the VPS in the background
+      shell: >-
+        {{ tunnel_bin }} -f -N
+        -o ExitOnForwardFailure=yes
+        -o ServerAliveInterval=15
+        -o ServerAliveCountMax=3
+        -o StrictHostKeyChecking=accept-new
+        -o BatchMode=yes
+        -i {{ vps_ssh_key }}
+        -L 127.0.0.1:{{ vault_local_port }}:127.0.0.1:{{ vault_remote_port }}
+        -L 127.0.0.1:{{ pushgateway_local_port }}:127.0.0.1:{{ pushgateway_remote_port }}
+        {{ vps_ssh_user }}@{{ vps_host }}
+      environment:
+        AUTOSSH_GATETIME: "0"   # don't give up if the first connection attempt fails
+      changed_when: true
+ 
+    - name: 3.5. Wait until the tunnelled ports are listening locally
+      wait_for:
+        host: 127.0.0.1
+        port: "{{ item }}"
+        timeout: 15
+      loop:
+        - "{{ vault_local_port }}"
+        - "{{ pushgateway_local_port }}"
+
+    # ---------------- Агент ----------------
+    - name: 4. Run main.py in RAM in the background
+      shell: "nohup {{ project_root }}/agent-exporter/venv/bin/python3 -u {{ project_root }}/agent-exporter/src/main.py > /tmp/agent_monitoring.log 2>&1 &"
+      async: 2592000
+      poll: 0
+      environment:
+        VAULT_TOKEN: "{{ vault_root_token }}"
+        VAULT_ADDR: "http://127.0.0.1:{{ vault_local_port }}"
+        ORACLE_DB_HOST: "{{ oracle_db_host }}"
+        ORACLE_DB_PORT: "{{ oracle_db_port }}"
+        ORACLE_DB_SERVICE_NAME: "{{ oracle_db_service_name }}"
+        PUSHGATEWAY_ADDR: "127.0.0.1:{{ pushgateway_local_port }}"
+        LD_LIBRARY_PATH: "{{ ansible_env.HOME }}/.local/lib/oracle/usr/lib/oracle/11.2/client64/lib"

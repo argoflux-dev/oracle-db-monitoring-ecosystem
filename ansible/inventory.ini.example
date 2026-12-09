@@ -1,5 +1,7 @@
 [vps]
-vps-monitoring ansible_host=<VPS_IP>
+# ansible_host: DNS name (preferred) or IP address of the monitoring server. The SSH tunnel is opened to it on port 22.
+# tunnel_user (optional): SSH user for the tunnel, default "ansible".
+vps-monitoring ansible_host=<VPS_HOST>
 
 [vps:vars]
 vault_port=<Hashicorp Vault Port>
