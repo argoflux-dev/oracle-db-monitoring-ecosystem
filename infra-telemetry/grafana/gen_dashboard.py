@@ -4,10 +4,12 @@
 Usage (from anywhere):  python3 infra-telemetry/grafana/gen_dashboard.py
 Needs PyYAML on the machine where it runs (a development tool, not part of the agent).
 
-For every user service (DO, YX, ...) that has at least one microservice, the dashboard gets a row:
-  - a coloured block with the two-letter code (a Stat panel with a fixed background colour);
-  - one framed Stat panel per microservice, titled with its name, holding one red/green indicator
-    per check (T, H, ...), in the order given in services.yaml.
+For every user service (DO, YX, ...) that has at least one microservice, the dashboard gets a section:
+  - a full-width coloured header bar with the two-letter code (a Stat panel with a fixed background colour);
+  - right under it one framed Stat panel per microservice, titled with its name, holding one red/green
+    indicator per check (T, H, ...), in the order given in services.yaml.
+Grafana cannot place panels inside other panels, so "inside" is done by position: the coloured bar is the
+container header and the frames sit directly beneath it.
 A microservice that belongs to several user services is shown in each of them.
 Panels with id < 100 (for example the hand-made Oracle graph) are kept untouched; ids >= 100 are generated.
 """
@@ -23,7 +25,7 @@ DASHBOARD = ROOT / "infra-telemetry" / "grafana" / "dashboards" / "oracle_db.jso
 DS = {"type": "prometheus", "uid": "prometheus"}
 FIRST_GENERATED_ID = 100
 GRID_WIDTH = 24
-BANNER_W, TILE_W, TILE_H = 3, 4, 4
+BAR_H, TILE_W, TILE_H = 2, 4, 4
 STALE_AFTER = 120  # seconds without a push from the probe agent -> indicators disappear ("no data")
 
 CSS_COLORS = {
@@ -44,10 +46,10 @@ def member_regex(code):
     return f"(.*,)?{code}(,.*)?"  # label services="DO,YX": exact code in a comma-separated list
 
 
-def banner(panel_id, code, color, x, y, h):
+def header_bar(panel_id, code, color, y):
     return {
         "id": panel_id, "type": "stat", "title": "", "datasource": DS,
-        "gridPos": {"h": h, "w": BANNER_W, "x": x, "y": y},
+        "gridPos": {"h": BAR_H, "w": GRID_WIDTH, "x": 0, "y": y},
         "targets": [{"datasource": DS, "editorMode": "code", "expr": "vector(1)", "instant": True,
                      "range": False, "refId": "A"}],
         "fieldConfig": {"defaults": {
@@ -58,7 +60,7 @@ def banner(panel_id, code, color, x, y, h):
         "options": {"reduceOptions": {"values": False, "calcs": ["lastNotNull"], "fields": ""},
                     "colorMode": "background_solid", "graphMode": "none", "justifyMode": "center",
                     "orientation": "auto", "textMode": "value", "wideLayout": True,
-                    "showPercentChange": False, "text": {"valueSize": 40}},
+                    "showPercentChange": False, "text": {"valueSize": 24}},
     }
 
 
@@ -97,7 +99,7 @@ def main():
     panels = [p for p in dashboard["panels"] if p.get("id", 0) < FIRST_GENERATED_ID]
     y = max((p["gridPos"]["y"] + p["gridPos"]["h"] for p in panels), default=0)
     next_id = FIRST_GENERATED_ID
-    per_line = (GRID_WIDTH - BANNER_W) // TILE_W
+    per_line = GRID_WIDTH // TILE_W
 
     for code, info in structure["user_services"].items():
         micros = [(name, list(body["checks"])) for name, body in structure["microservices"].items()
@@ -105,14 +107,11 @@ def main():
         if not micros:
             continue  # nothing to show yet
         lines = -(-len(micros) // per_line)
-        panels.append({"id": next_id, "type": "row", "title": code, "collapsed": False, "panels": [],
-                       "gridPos": {"h": 1, "w": GRID_WIDTH, "x": 0, "y": y}})
+        panels.append(header_bar(next_id, code, info["color"], y))
         next_id += 1
-        y += 1
-        panels.append(banner(next_id, code, info["color"], 0, y, lines * TILE_H))
-        next_id += 1
+        y += BAR_H
         for i, (name, checks) in enumerate(micros):
-            x = BANNER_W + (i % per_line) * TILE_W
+            x = (i % per_line) * TILE_W
             panels.append(micro_tile(next_id, name, checks, code, x, y + (i // per_line) * TILE_H))
             next_id += 1
         y += lines * TILE_H

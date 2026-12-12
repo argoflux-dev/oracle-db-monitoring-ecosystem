@@ -30,3 +30,37 @@ groups:
         annotations:
           summary: "Oracle agent metrics have disappeared from Pushgateway"
           description: "The `push_time_seconds` series has been missing for over a minute: either Pushgateway has been restarted, or the agent is not pushing data."
+
+  # ---- Availability of microservices (TCP and HTTP checks pushed by the agent, job service_probes) ----
+  - name: service_probe_alerts
+    rules:
+      # ---- Alert 4: a check has been failing for three probe cycles in a row (30s interval) ----
+      - alert: TargetDown
+        expr: target_up == 0
+        for: 90s
+        labels:
+          severity: critical
+        annotations:
+          summary: {% raw %}"Microservice {{ $labels.micro }}: check {{ $labels.check }} failed"{% endraw %}
+          description: {% raw %}"Check {{ $labels.check }} (T = transport/TCP, H = application/HTTP) of microservice {{ $labels.micro }} has been failing for over 90 seconds. User services affected: {{ $labels.services }}."{% endraw %}
+
+      # ---- Alert 5: heartbeat of the probe agent ----
+      - alert: ProbeAgentDead
+        expr: time() - push_time_seconds{job="service_probes"} > 120
+        for: 30s
+        labels:
+          severity: critical
+        annotations:
+          summary: "The microservice probe agent has gone silent"
+          description: "No probe results have reached Pushgateway for over 2 minutes: the last known state of the microservices is unreliable."
+
+      # ---- Alert 6: probe metrics are missing from Pushgateway entirely ----
+      - alert: ProbePushMetricMissing
+        expr: absent(push_time_seconds{job="service_probes"})
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Microservice probe metrics have disappeared from Pushgateway"
+          description: "The `push_time_seconds{job=\"service_probes\"}` series has been missing for over 2 minutes: Pushgateway was restarted or the probes have never started."
+

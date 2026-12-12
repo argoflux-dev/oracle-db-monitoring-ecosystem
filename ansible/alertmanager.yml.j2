@@ -30,6 +30,22 @@ route:
       active_time_intervals:
         - night-shift
 
+# Fewer duplicate notifications:
+#  - if the probe agent is silent, stale "target down" states are not reported;
+#  - if the transport level (T) of a microservice is down, its application level (H) is not reported separately.
+inhibit_rules:
+  - source_matchers:
+      - alertname =~ "ProbeAgentDead|ProbePushMetricMissing"
+    target_matchers:
+      - alertname = "TargetDown"
+  - source_matchers:
+      - alertname = "TargetDown"
+      - check = "T"
+    target_matchers:
+      - alertname = "TargetDown"
+      - check = "H"
+    equal: ["micro"]
+
 receivers:
   - name: 'email-alerts'
     email_configs:

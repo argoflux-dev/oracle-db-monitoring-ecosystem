@@ -27,3 +27,29 @@ microservices:
         max_redirects: 5      # the final answer after redirects is what counts
         expect_status: [200]  # final status must be one of these
         expect_text: "Oracle WebLogic Server Administration Console"  # case-insensitive, optional
+
+  U2DX:
+    services: [DO]
+    checks:
+      T:
+        type: tcp
+        timeout: 5
+      H:
+        type: http
+        timeout: 10
+        max_redirects: 5
+        expect_status: [200]
+        expect_text: "Oracle WebLogic Server Administration Console"
+
+  UDLS:
+    services: [DO]
+    checks:
+      T:
+        type: tcp
+        timeout: 5
+      H:
+        type: http
+        timeout: 10
+        max_redirects: 5
+        expect_status: [200]
+        expect_text: "Oracle WebLogic Server Administration Console"
