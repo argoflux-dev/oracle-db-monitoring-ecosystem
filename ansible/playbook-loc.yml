@@ -10,7 +10,7 @@
     # SSH user on the VPS. Default "ansible" (created by bootstrap.yml). A server managed by another
     # deployment may provide a restricted tunnel-only user: set tunnel_user=<name> in inventory.ini.
     vps_ssh_user: "{{ hostvars['vps-monitoring']['tunnel_user'] | default('ansible') }}"
-    vps_ssh_key: "{{ ansible_env.HOME }}/.ssh/MadMax2Argo_ed"
+    vps_ssh_key: "{{ ansible_env.HOME }}/.ssh/makc2argo_ed"
  
     # Ports on VPS (from inventory.ini)
     vault_remote_port: "{{ hostvars['vps-monitoring']['vault_port'] }}"
@@ -39,18 +39,42 @@
       changed_when: kill_result.rc == 0
 
     # ---------------- SSH-tunnel ----------------
+    # - name: 3.1. Stop a previously started tunnel (if any)
+    #   # Brackets around `[s]sh` — so that `pkill` doesn't kill its own shell.
+    #   shell: "pkill -f '[s]sh.*-L 127.0.0.1:{{ vault_local_port }}:127.0.0.1:{{ vault_remote_port }}'"
+    #   register: tunnel_kill
+    #   failed_when: false
+    #   changed_when: tunnel_kill.rc == 0
+
+    # - name: 3.1. Stop a previously started tunnel (if any)
+    #   shell: |
+    #     pkill -f 'autossh.*tunnel@{{ vps_host }}' || true
+    #     pkill -f '[s]sh .*-L .*tunnel@{{ vps_host }}' || true
+    #     sleep 1
+    #   changed_when: true
+
     - name: 3.1. Stop a previously started tunnel (if any)
-      # Brackets around `[s]sh` — so that `pkill` doesn't kill its own shell.
-      shell: "pkill -f '[s]sh.*-L 127.0.0.1:{{ vault_local_port }}:127.0.0.1:{{ vault_remote_port }}'"
-      register: tunnel_kill
-      failed_when: false
-      changed_when: tunnel_kill.rc == 0
+      shell: |
+        pkill -f '[a]utossh.*tunnel@{{ vps_host }}' || true
+        pkill -f '[s]sh .*-L .*tunnel@{{ vps_host }}' || true
+        sleep 1
+      changed_when: true
  
     - name: 3.2. Check whether autossh is installed (auto-reconnect)
       shell: "command -v autossh"
       register: autossh_check
       failed_when: false
       changed_when: false
+
+    # - name: 3.2. Wait until old tunnel ports are released
+    #   ansible.builtin.wait_for:
+    #     host: 127.0.0.1
+    #     port: "{{ item }}"
+    #     state: absent   # ждём, ПОКА порт перестанет слушать
+    #     timeout: 5
+    #   loop:
+    #     - "{{ vault_local_port }}"
+    #     - "{{ pushgateway_local_port }}"
  
     - name: 3.3. Choose the tunnel binary
       set_fact:
@@ -64,10 +88,12 @@
         -o ServerAliveCountMax=3
         -o StrictHostKeyChecking=accept-new
         -o BatchMode=yes
+        -o IdentitiesOnly=yes
         -i {{ vps_ssh_key }}
         -L 127.0.0.1:{{ vault_local_port }}:127.0.0.1:{{ vault_remote_port }}
         -L 127.0.0.1:{{ pushgateway_local_port }}:127.0.0.1:{{ pushgateway_remote_port }}
         {{ vps_ssh_user }}@{{ vps_host }}
+        -E /tmp/ssh_tunnel.log
       environment:
         AUTOSSH_GATETIME: "0"   # don't give up if the first connection attempt fails
       changed_when: true
