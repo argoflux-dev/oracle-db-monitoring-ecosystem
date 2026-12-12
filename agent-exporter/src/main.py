@@ -4,6 +4,8 @@ import hvac
 import oracledb
 # Импортируем инструменты для работы с метриками Prometheus
 from prometheus_client import CollectorRegistry, Gauge, push_to_gateway
+# Service availability probes (TCP/HTTP), pushed as a separate job
+import probes
 
 # ВНИМАНИЕ: Мы убрали load_dotenv()! Переменные теперь прилетают напрямую в память процесса от Ansible
 
@@ -101,6 +103,10 @@ def main():
     if not pushgateway_addr:
         print("[CRITICAL] PUSHGATEWAY_ADDR environment variable is missing!")
         return
+
+    # Availability probes of microservices run in their own thread and job (service_probes),
+    # independently of the Oracle loop below. Disabled if PROBE_ENDPOINTS is empty.
+    probes.start_in_background(pushgateway_addr)
 
     print("[INFO] The agent is running and ready to collect and push metrics.")
     

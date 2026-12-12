@@ -1,0 +1,29 @@
+# Service structure for availability probes (not secret: names, codes, composition, check rules).
+# Addresses, ports, paths and tokens are NOT here: they live in the local credentials.yml
+# (key probe_endpoints, same microservice names) and reach the agent via Ansible.
+#
+# user_services - what the user sees (a two-letter code and a colour for the Grafana dashboard).
+# microservices - what is checked. `services` lists the user services that depend on it
+#                 (one microservice may serve several). `checks` are indicators:
+#                 T = transport level (TCP connect), H = application level (HTTP).
+
+user_services:
+  DO: { color: blueviolet }
+  YX: { color: orange }
+  SB: { color: springgreen }
+  MB: { color: royalblue }
+  ST: { color: aqua }
+
+microservices:
+  U2:
+    services: [DO]
+    checks:
+      T:
+        type: tcp
+        timeout: 5            # seconds
+      H:
+        type: http
+        timeout: 10           # seconds, per request
+        max_redirects: 5      # the final answer after redirects is what counts
+        expect_status: [200]  # final status must be one of these
+        expect_text: "Oracle WebLogic Server Administration Console"  # case-insensitive, optional
