@@ -121,13 +121,183 @@
       ],
       "title": "Oracle Active User Sessions",
       "type": "timeseries"
+    },
+    {
+      "id": 100,
+      "type": "row",
+      "title": "DO",
+      "collapsed": false,
+      "panels": [],
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 12
+      }
+    },
+    {
+      "id": 101,
+      "type": "stat",
+      "title": "",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 3,
+        "x": 0,
+        "y": 13
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "vector(1)",
+          "instant": true,
+          "range": false,
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#8A2BE2",
+                "value": null
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "1": {
+                  "text": "DO",
+                  "index": 0
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "colorMode": "background_solid",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "textMode": "value",
+        "wideLayout": true,
+        "showPercentChange": false,
+        "text": {
+          "valueSize": 40
+        }
+      }
+    },
+    {
+      "id": 102,
+      "type": "stat",
+      "title": "U2",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "Indicators: T, H. T = transport level (TCP), H = application level (HTTP). Green = ok, red = failed, no indicator = no fresh data from the probe agent.",
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 3,
+        "y": 13
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "target_up{micro=\"U2\",check=\"T\",services=~\"(.*,)?DO(,.*)?\"} and on(job) (time() - push_time_seconds{job=\"service_probes\"} < 120)",
+          "instant": true,
+          "range": false,
+          "legendFormat": "T",
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "target_up{micro=\"U2\",check=\"H\",services=~\"(.*,)?DO(,.*)?\"} and on(job) (time() - push_time_seconds{job=\"service_probes\"} < 120)",
+          "instant": true,
+          "range": false,
+          "legendFormat": "H",
+          "refId": "B"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 1
+              }
+            ]
+          },
+          "mappings": [],
+          "noValue": "no data"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "horizontal",
+        "textMode": "name",
+        "wideLayout": true,
+        "showPercentChange": false
+      }
     }
   ],
   "preload": false,
   "refresh": "5s",
   "schemaVersion": 40,
   "tags": [
-    "oracle"
+    "oracle",
+    "services"
   ],
   "templating": {
     "list": []
@@ -146,6 +316,6 @@
   "timezone": "browser",
   "title": "Oracle DB Active Sessions",
   "uid": "oracle-db-live",
-  "version": 2,
+  "version": 3,
   "weekStart": ""
 }
