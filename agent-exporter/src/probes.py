@@ -1,7 +1,7 @@
 """Availability probes for microservices (TCP + HTTP), pushed to Pushgateway.
 
-Structure (non-secret) is read from agent-exporter/services.yaml, endpoints (host, port, path,
-headers) come from the environment variable PROBE_ENDPOINTS (JSON, set by Ansible from the local
+Structure (non-secret) comes from agent-exporter/services.yaml via PROBE_STRUCTURE (JSON, converted by
+Ansible), endpoints (host, port, path, headers) from PROBE_ENDPOINTS (JSON, set by Ansible from the local
 credentials.yml). A probe is considered UP only if the whole check passes.
 
 Metrics (job "service_probes", one series per microservice check):
@@ -19,7 +19,6 @@ from concurrent.futures import ThreadPoolExecutor
 
 import requests
 import urllib3
-import yaml
 from prometheus_client import CollectorRegistry, Gauge, push_to_gateway
 from socket import create_connection
 
@@ -61,9 +60,7 @@ class Result:
 
 # ---------------------------------------------------------------- configuration
 
-def load_structure(path):
-    with open(path, encoding="utf-8") as fh:
-        data = yaml.safe_load(fh) or {}
+def validate_structure(data):
     users = data.get("user_services") or {}
     micros = data.get("microservices") or {}
     if not isinstance(users, dict) or not isinstance(micros, dict) or not micros:
@@ -79,6 +76,22 @@ def load_structure(path):
             if (spec or {}).get("type") not in CHECK_TYPES:
                 raise ValueError(f"services.yaml: {name}/{cname}: type must be one of {sorted(CHECK_TYPES)}")
     return data
+
+
+def load_structure():
+    """Structure comes from PROBE_STRUCTURE (JSON made by Ansible from services.yaml, no PyYAML needed
+    on the agent machine). Fallback: read services.yaml directly if PyYAML happens to be installed."""
+    raw = os.getenv("PROBE_STRUCTURE", "").strip()
+    if raw:
+        return validate_structure(json.loads(raw))
+    path = os.getenv("PROBE_SERVICES_FILE") or os.path.join(
+        os.path.dirname(os.path.abspath(__file__)), "..", "services.yaml")
+    try:
+        import yaml
+    except ImportError:
+        raise RuntimeError("PROBE_STRUCTURE is not set and PyYAML is not installed") from None
+    with open(path, encoding="utf-8") as fh:
+        return validate_structure(yaml.safe_load(fh) or {})
 
 
 def parse_endpoints(raw):
@@ -228,14 +241,12 @@ def probe_loop(pushgateway_addr, checks, interval, stop_event):
 def start_in_background(pushgateway_addr, stop_event=None):
     """Start the probe loop in a daemon thread. Returns the thread, or None if probes are not configured."""
     endpoints_raw = os.getenv("PROBE_ENDPOINTS", "")
-    structure_path = os.getenv("PROBE_SERVICES_FILE") or os.path.join(
-        os.path.dirname(os.path.abspath(__file__)), "..", "services.yaml")
     try:
         endpoints = parse_endpoints(endpoints_raw)
         if not endpoints:
             print("[INFO] Probes disabled: PROBE_ENDPOINTS is empty")
             return None
-        checks = build_checks(load_structure(structure_path), endpoints)
+        checks = build_checks(load_structure(), endpoints)
         interval = max(MIN_INTERVAL, int(os.getenv("PROBE_INTERVAL", DEFAULT_INTERVAL)))
     except Exception as exc:
         print(f"[ERROR] Probes disabled, configuration error: {type(exc).__name__}: {exc}")
