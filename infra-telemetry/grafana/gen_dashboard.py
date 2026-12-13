@@ -29,7 +29,7 @@ STALE_AFTER = 120  # seconds without a push from the probe agent -> indicators d
 
 CSS_COLORS = {
     "blueviolet": "#8A2BE2", "orange": "#FFA500", "springgreen": "#00FF7F",
-    "royalblue": "#4169E1", "aqua": "#00FFFF",
+    "royalblue": "#4169E1", "aqua": "#00FFFF", "olive": "#808000",
 }
 
 

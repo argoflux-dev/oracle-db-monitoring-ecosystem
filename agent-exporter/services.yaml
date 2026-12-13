@@ -6,6 +6,7 @@
 # microservices - what is checked. `services` lists the user services that depend on it
 #                 (one microservice may serve several). `checks` are indicators:
 #                 T = transport level (TCP connect), H = application level (HTTP).
+# After editing this file regenerate the dashboard: python3 infra-telemetry/grafana/gen_dashboard.py
 
 user_services:
   DO: { color: blueviolet }
@@ -13,23 +14,11 @@ user_services:
   SB: { color: springgreen }
   MB: { color: royalblue }
   ST: { color: aqua }
+  RB: { color: olive }
 
 microservices:
   U2:
-    services: [DO]
-    checks:
-      T:
-        type: tcp
-        timeout: 5            # seconds
-      H:
-        type: http
-        timeout: 10           # seconds, per request
-        max_redirects: 5      # the final answer after redirects is what counts
-        expect_status: [200]  # final status must be one of these
-        expect_text: "Oracle WebLogic Server Administration Console"  # case-insensitive, optional
-
-  U2DX:
-    services: [DO]
+    services: [DO, RB]
     checks:
       T:
         type: tcp
@@ -40,7 +29,18 @@ microservices:
         max_redirects: 5
         expect_status: [200]
         expect_text: "Oracle WebLogic Server Administration Console"
-
+  U2DX:
+    services: [DO, MB]
+    checks:
+      T:
+        type: tcp
+        timeout: 5
+      H:
+        type: http
+        timeout: 10
+        max_redirects: 5
+        expect_status: [200]
+        expect_text: "Oracle WebLogic Server Administration Console"
   UDLS:
     services: [DO]
     checks:
@@ -53,7 +53,6 @@ microservices:
         max_redirects: 5
         expect_status: [200]
         expect_text: "Oracle WebLogic Server Administration Console"
-
   U3:
     services: [SB]
     checks:
@@ -66,3 +65,87 @@ microservices:
         max_redirects: 5
         expect_status: [200]
         expect_text: "Oracle WebLogic Server Administration Console"
+  BLF:
+    services: [MB]
+    checks:
+      T:
+        type: tcp
+        timeout: 5
+      H:
+        type: http
+        timeout: 10
+        max_redirects: 5
+        expect_status: [200]
+        expect_text: "Apache Tomcat"
+  BLF2:
+    services: [MB]
+    checks:
+      T:
+        type: tcp
+        timeout: 5
+      H:
+        type: http
+        timeout: 10
+        max_redirects: 5
+        expect_status: [200]
+        expect_text: "Apache Tomcat"
+  SMAR:
+    services: [MB, ST]
+    checks:
+      T:
+        type: tcp
+        timeout: 5
+      H:
+        type: http
+        timeout: 10
+        max_redirects: 5
+        expect_status: [200]
+        expect_text: "Вход"
+  RST:
+    services: [YX]
+    checks:
+      T:
+        type: tcp
+        timeout: 5
+      H:
+        type: http
+        timeout: 10
+        max_redirects: 5
+        expect_status: [200]
+        expect_text: "Тестирование сервиса"
+  YRST:
+    services: [YX]
+    checks:
+      T:
+        type: tcp
+        timeout: 5
+      H:
+        type: http
+        timeout: 10
+        max_redirects: 5
+        expect_status: [200]
+        expect_text: "Тестирование сервиса"
+  RGB:
+    services: [RB]
+    checks:
+      T:
+        type: tcp
+        timeout: 5
+      H:
+        type: http
+        timeout: 10
+        max_redirects: 5
+        expect_status: [200, 401, 403]
+        expect_text: "В доступе отказано"
+  RGB2:
+    services: [RB]
+    checks:
+      T:
+        type: tcp
+        timeout: 5
+      H:
+        type: http
+        timeout: 10
+        max_redirects: 5
+        expect_status: [200, 401, 403]
+        expect_text: "В доступе отказано"

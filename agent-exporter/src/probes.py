@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -139,7 +140,38 @@ def _read_body(response, deadline):
         size += len(chunk)
         if size >= MAX_BODY_BYTES or time.monotonic() > deadline:
             break
-    return b"".join(chunks).decode(response.encoding or "utf-8", errors="replace")
+    return b"".join(chunks)
+
+
+def _candidate_encodings(raw, content_type):
+    """Legacy servers often send no charset (requests would then assume ISO-8859-1 and garble Cyrillic),
+    so try: charset from the header, charset from a <meta> tag, UTF-8, Windows-1251."""
+    found = []
+    match = re.search(r"charset=([\w-]+)", content_type or "", re.IGNORECASE)
+    if match:
+        found.append(match.group(1))
+    match = re.search(rb"charset=[\"']?([\w-]+)", raw[:4096], re.IGNORECASE)
+    if match:
+        found.append(match.group(1).decode("ascii", errors="ignore"))
+    found += ["utf-8", "cp1251"]
+    seen, result = set(), []
+    for enc in found:
+        if enc.lower() not in seen:
+            seen.add(enc.lower())
+            result.append(enc)
+    return result
+
+
+def contains_text(raw, content_type, needle):
+    """Case-insensitive search for `needle` in a response body of unknown encoding."""
+    needle_lower = needle.lower()
+    for enc in _candidate_encodings(raw, content_type):
+        try:
+            if needle_lower in raw.decode(enc).lower():
+                return True
+        except (UnicodeDecodeError, LookupError):
+            continue
+    return False
 
 
 def http_probe(check):
@@ -164,11 +196,12 @@ def http_probe(check):
         with session.get(url, headers=ep.get("headers") or {}, timeout=(timeout, timeout),
                          verify=verify, allow_redirects=True, stream=True) as response:
             status = response.status_code
+            content_type = response.headers.get("Content-Type", "")
             body = _read_body(response, started + timeout)
         elapsed = time.monotonic() - started
         if status not in expect_status:
             return Result(False, elapsed, status, f"status {status}")
-        if expect_text and expect_text.lower() not in body.lower():
+        if expect_text and not contains_text(body, content_type, expect_text):
             return Result(False, elapsed, status, "text_missing")
         return Result(True, elapsed, status)
     except requests.exceptions.Timeout:
