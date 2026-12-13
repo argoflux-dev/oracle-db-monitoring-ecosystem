@@ -53,3 +53,16 @@ microservices:
         max_redirects: 5
         expect_status: [200]
         expect_text: "Oracle WebLogic Server Administration Console"
+
+  U3:
+    services: [SB]
+    checks:
+      T:
+        type: tcp
+        timeout: 5
+      H:
+        type: http
+        timeout: 10
+        max_redirects: 5
+        expect_status: [200]
+        expect_text: "Oracle WebLogic Server Administration Console"

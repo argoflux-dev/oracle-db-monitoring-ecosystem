@@ -132,7 +132,7 @@
       },
       "gridPos": {
         "h": 2,
-        "w": 24,
+        "w": 4,
         "x": 0,
         "y": 12
       },
@@ -207,7 +207,7 @@
       },
       "description": "Indicators: T, H. T = transport level (TCP), H = application level (HTTP). Green = ok, red = failed, no indicator = no fresh data from the probe agent.",
       "gridPos": {
-        "h": 4,
+        "h": 3,
         "w": 4,
         "x": 0,
         "y": 14
@@ -288,10 +288,10 @@
       },
       "description": "Indicators: T, H. T = transport level (TCP), H = application level (HTTP). Green = ok, red = failed, no indicator = no fresh data from the probe agent.",
       "gridPos": {
-        "h": 4,
+        "h": 3,
         "w": 4,
-        "x": 4,
-        "y": 14
+        "x": 0,
+        "y": 17
       },
       "targets": [
         {
@@ -369,10 +369,10 @@
       },
       "description": "Indicators: T, H. T = transport level (TCP), H = application level (HTTP). Green = ok, red = failed, no indicator = no fresh data from the probe agent.",
       "gridPos": {
-        "h": 4,
+        "h": 3,
         "w": 4,
-        "x": 8,
-        "y": 14
+        "x": 0,
+        "y": 20
       },
       "targets": [
         {
@@ -394,6 +394,162 @@
           },
           "editorMode": "code",
           "expr": "target_up{micro=\"UDLS\",check=\"H\",services=~\"(.*,)?DO(,.*)?\"} and on(job) (time() - push_time_seconds{job=\"service_probes\"} < 120)",
+          "instant": true,
+          "range": false,
+          "legendFormat": "H",
+          "refId": "B"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 1
+              }
+            ]
+          },
+          "mappings": [],
+          "noValue": "no data"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "horizontal",
+        "textMode": "name",
+        "wideLayout": true,
+        "showPercentChange": false
+      }
+    },
+    {
+      "id": 104,
+      "type": "stat",
+      "title": "",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 2,
+        "w": 4,
+        "x": 4,
+        "y": 12
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "vector(1)",
+          "instant": true,
+          "range": false,
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#00FF7F",
+                "value": null
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "1": {
+                  "text": "SB",
+                  "index": 0
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "colorMode": "background_solid",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "textMode": "value",
+        "wideLayout": true,
+        "showPercentChange": false,
+        "text": {
+          "valueSize": 24
+        }
+      }
+    },
+    {
+      "id": 105,
+      "type": "stat",
+      "title": "U3",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "Indicators: T, H. T = transport level (TCP), H = application level (HTTP). Green = ok, red = failed, no indicator = no fresh data from the probe agent.",
+      "gridPos": {
+        "h": 3,
+        "w": 4,
+        "x": 4,
+        "y": 14
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "target_up{micro=\"U3\",check=\"T\",services=~\"(.*,)?SB(,.*)?\"} and on(job) (time() - push_time_seconds{job=\"service_probes\"} < 120)",
+          "instant": true,
+          "range": false,
+          "legendFormat": "T",
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "target_up{micro=\"U3\",check=\"H\",services=~\"(.*,)?SB(,.*)?\"} and on(job) (time() - push_time_seconds{job=\"service_probes\"} < 120)",
           "instant": true,
           "range": false,
           "legendFormat": "H",

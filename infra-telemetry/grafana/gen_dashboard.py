@@ -4,13 +4,12 @@
 Usage (from anywhere):  python3 infra-telemetry/grafana/gen_dashboard.py
 Needs PyYAML on the machine where it runs (a development tool, not part of the agent).
 
-For every user service (DO, YX, ...) that has at least one microservice, the dashboard gets a section:
-  - a full-width coloured header bar with the two-letter code (a Stat panel with a fixed background colour);
-  - right under it one framed Stat panel per microservice, titled with its name, holding one red/green
-    indicator per check (T, H, ...), in the order given in services.yaml.
-Grafana cannot place panels inside other panels, so "inside" is done by position: the coloured bar is the
-container header and the frames sit directly beneath it.
-A microservice that belongs to several user services is shown in each of them.
+Layout: user services stand side by side in one band (up to 6 per screen width, a column each):
+  - a coloured header bar with the two-letter code (a Stat panel with a fixed background colour);
+  - under it, stacked vertically, one compact Stat panel per microservice, titled with its name, holding one
+    red/green indicator per check (T, H, ...), in the order given in services.yaml.
+A microservice that belongs to several user services is shown under each of them. Only user services that
+have at least one microservice are drawn. Grafana cannot nest panels, so "inside" is done by position.
 Panels with id < 100 (for example the hand-made Oracle graph) are kept untouched; ids >= 100 are generated.
 """
 import json
@@ -25,7 +24,7 @@ DASHBOARD = ROOT / "infra-telemetry" / "grafana" / "dashboards" / "oracle_db.jso
 DS = {"type": "prometheus", "uid": "prometheus"}
 FIRST_GENERATED_ID = 100
 GRID_WIDTH = 24
-BAR_H, TILE_W, TILE_H = 2, 4, 4
+BAR_H, COL_W, TILE_H = 2, 4, 3  # column = 4 of 24 grid units -> 6 user services per row
 STALE_AFTER = 120  # seconds without a push from the probe agent -> indicators disappear ("no data")
 
 CSS_COLORS = {
@@ -46,10 +45,10 @@ def member_regex(code):
     return f"(.*,)?{code}(,.*)?"  # label services="DO,YX": exact code in a comma-separated list
 
 
-def header_bar(panel_id, code, color, y):
+def header_bar(panel_id, code, color, x, y):
     return {
         "id": panel_id, "type": "stat", "title": "", "datasource": DS,
-        "gridPos": {"h": BAR_H, "w": GRID_WIDTH, "x": 0, "y": y},
+        "gridPos": {"h": BAR_H, "w": COL_W, "x": x, "y": y},
         "targets": [{"datasource": DS, "editorMode": "code", "expr": "vector(1)", "instant": True,
                      "range": False, "refId": "A"}],
         "fieldConfig": {"defaults": {
@@ -77,7 +76,7 @@ def micro_tile(panel_id, micro, check_names, code, x, y):
         "description": "Indicators: " + ", ".join(check_names) +
                        ". T = transport level (TCP), H = application level (HTTP). Green = ok, red = failed, "
                        "no indicator = no fresh data from the probe agent.",
-        "gridPos": {"h": TILE_H, "w": TILE_W, "x": x, "y": y},
+        "gridPos": {"h": TILE_H, "w": COL_W, "x": x, "y": y},
         "targets": targets,
         "fieldConfig": {"defaults": {
             "color": {"mode": "thresholds"},
@@ -99,22 +98,25 @@ def main():
     panels = [p for p in dashboard["panels"] if p.get("id", 0) < FIRST_GENERATED_ID]
     y = max((p["gridPos"]["y"] + p["gridPos"]["h"] for p in panels), default=0)
     next_id = FIRST_GENERATED_ID
-    per_line = GRID_WIDTH // TILE_W
+    per_band = GRID_WIDTH // COL_W
 
+    columns = []
     for code, info in structure["user_services"].items():
         micros = [(name, list(body["checks"])) for name, body in structure["microservices"].items()
                   if code in (body.get("services") or [])]
-        if not micros:
-            continue  # nothing to show yet
-        lines = -(-len(micros) // per_line)
-        panels.append(header_bar(next_id, code, info["color"], y))
-        next_id += 1
-        y += BAR_H
-        for i, (name, checks) in enumerate(micros):
-            x = (i % per_line) * TILE_W
-            panels.append(micro_tile(next_id, name, checks, code, x, y + (i // per_line) * TILE_H))
+        if micros:  # nothing to show yet otherwise
+            columns.append((code, info, micros))
+
+    for start in range(0, len(columns), per_band):
+        band = columns[start:start + per_band]
+        for i, (code, info, micros) in enumerate(band):
+            x = i * COL_W
+            panels.append(header_bar(next_id, code, info["color"], x, y))
             next_id += 1
-        y += lines * TILE_H
+            for j, (name, checks) in enumerate(micros):
+                panels.append(micro_tile(next_id, name, checks, code, x, y + BAR_H + j * TILE_H))
+                next_id += 1
+        y += BAR_H + max(len(micros) for _, _, micros in band) * TILE_H
 
     dashboard["panels"] = panels
     dashboard["version"] = int(dashboard.get("version", 0)) + 1
