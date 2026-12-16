@@ -32,7 +32,7 @@ route:
 
 # Fewer duplicate notifications:
 #  - if the probe agent is silent, stale "target down" states are not reported;
-#  - if the transport level (T) of a microservice is down, its application level (H) is not reported separately.
+#  - if the transport level (T) of a microservice is down, its application (H) and API (A) levels are not reported separately.
 inhibit_rules:
   - source_matchers:
       - alertname =~ "ProbeAgentDead|ProbePushMetricMissing"
@@ -43,7 +43,7 @@ inhibit_rules:
       - check = "T"
     target_matchers:
       - alertname = "TargetDown"
-      - check = "H"
+      - check =~ "H|A"
     equal: ["micro"]
 
 receivers:

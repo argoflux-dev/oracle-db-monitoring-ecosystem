@@ -1,8 +1,13 @@
-"""Availability probes for microservices (TCP + HTTP), pushed to Pushgateway.
+"""Availability probes for microservices (TCP, HTTP, API), pushed to Pushgateway.
 
 Structure (non-secret) comes from agent-exporter/services.yaml via PROBE_STRUCTURE (JSON, converted by
 Ansible), endpoints (host, port, path, headers) from PROBE_ENDPOINTS (JSON, set by Ansible from the local
 credentials.yml). A probe is considered UP only if the whole check passes.
+
+API check (type "api"): a short scenario of REST calls from PROBE_ENDPOINTS[micro]["api"] (a list of steps:
+method, path, headers, json). It is UP only if EVERY step returns HTTP 200 and a JSON body whose field
+(default status.code) equals the expected value (default "success"). Nothing but a step number and a short
+reason is ever printed: URLs, headers, bodies and tokens never reach the log.
 
 Metrics (job "service_probes", one series per microservice check):
   target_up{micro, check, services}                 1 = ok, 0 = failed
@@ -29,7 +34,7 @@ MIN_INTERVAL = 5
 MAX_BODY_BYTES = 512 * 1024
 MAX_WORKERS = 8
 LABELS = ["micro", "check", "services"]
-CHECK_TYPES = {"tcp", "http"}
+CHECK_TYPES = {"tcp", "http", "api"}
 
 
 class Check:
@@ -76,6 +81,8 @@ def validate_structure(data):
         for cname, spec in checks.items():
             if (spec or {}).get("type") not in CHECK_TYPES:
                 raise ValueError(f"services.yaml: {name}/{cname}: type must be one of {sorted(CHECK_TYPES)}")
+            if spec["type"] == "api" and not isinstance(spec.get("expect_json_path", "status.code"), str):
+                raise ValueError(f"services.yaml: {name}/{cname}: expect_json_path must be a string")
     return data
 
 
@@ -219,9 +226,85 @@ def http_probe(check):
     return Result(False, time.monotonic() - started, status, reason)
 
 
+def _json_field(document, dotted_path):
+    """Value of a nested field addressed as 'a.b.c'; raises KeyError if it is absent."""
+    value = document
+    for part in dotted_path.split("."):
+        if not isinstance(value, dict) or part not in value:
+            raise KeyError(part)
+        value = value[part]
+    return value
+
+
+def _safe_value(value):
+    """A short, harmless rendering of a received code for the log (never arbitrary server text)."""
+    text = str(value)
+    return text if len(text) <= 30 and re.fullmatch(r"[\w .-]+", text) else "?"
+
+
+def api_probe(check):
+    """Run the REST scenario: every step must answer 200 with the expected field in its JSON."""
+    spec, ep = check.spec, check.endpoint
+    steps = ep.get("api")
+    started = time.monotonic()
+    if not isinstance(steps, list) or not steps:
+        return Result(False, 0.0, 0, "no_api_steps_configured")
+    timeout = float(spec.get("timeout", 15))
+    deadline = started + timeout
+    json_path = spec.get("expect_json_path", "status.code")
+    expected = str(spec.get("expect_json_equals", "success"))
+    scheme = ep.get("scheme", "https")
+    base = f"{scheme}://{ep['host']}:{ep['port']}{ep.get('api_base', '')}"
+    verify = bool(ep.get("verify_tls", True))
+    if not verify:
+        urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
+
+    session = requests.Session()
+    status = 0
+    number = 0
+    try:
+        for number, step in enumerate(steps, start=1):
+            left = deadline - time.monotonic()
+            if left <= 0:
+                return Result(False, time.monotonic() - started, status, f"step {number}: timeout")
+            path = str(step.get("path", ""))
+            url = base + (path if path.startswith("/") or not path else "/" + path)
+            try:
+                with session.request(str(step.get("method", "GET")).upper(), url,
+                                     headers=step.get("headers") or {}, json=step.get("json"),
+                                     timeout=(left, left), verify=verify, allow_redirects=False,
+                                     stream=True) as response:
+                    status = response.status_code
+                    body = _read_body(response, deadline)
+            except requests.exceptions.Timeout:
+                return Result(False, time.monotonic() - started, status, f"step {number}: timeout")
+            except requests.exceptions.SSLError:
+                return Result(False, time.monotonic() - started, status, f"step {number}: tls_error")
+            except requests.exceptions.ConnectionError:
+                return Result(False, time.monotonic() - started, status, f"step {number}: connection_error")
+            if status != 200:
+                return Result(False, time.monotonic() - started, status, f"step {number}: status {status}")
+            try:
+                document = json.loads(body.decode("utf-8"))
+            except (UnicodeDecodeError, ValueError):
+                return Result(False, time.monotonic() - started, status, f"step {number}: not_json")
+            try:
+                got = _json_field(document, json_path)
+            except KeyError:
+                return Result(False, time.monotonic() - started, status, f"step {number}: field_missing")
+            if str(got) != expected:
+                return Result(False, time.monotonic() - started, status,
+                              f"step {number}: code={_safe_value(got)}")
+        return Result(True, time.monotonic() - started, status)
+    except Exception as exc:  # never let one probe kill the cycle; the message may hold a URL, so no text
+        return Result(False, time.monotonic() - started, status, f"step {number}: {type(exc).__name__}")
+    finally:
+        session.close()
+
+
 def run_probe(check):
     try:
-        return tcp_probe(check) if check.kind == "tcp" else http_probe(check)
+        return {"tcp": tcp_probe, "http": http_probe, "api": api_probe}[check.kind](check)
     except Exception as exc:
         return Result(False, 0.0, 0, type(exc).__name__)
 

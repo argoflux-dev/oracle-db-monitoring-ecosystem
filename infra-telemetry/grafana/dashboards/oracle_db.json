@@ -205,7 +205,7 @@
         "type": "prometheus",
         "uid": "prometheus"
       },
-      "description": "Indicators: T, H. T = transport level (TCP), H = application level (HTTP). Green = ok, red = failed, no indicator = no fresh data from the probe agent.",
+      "description": "Indicators: T, H. T = transport level (TCP), H = application level (HTTP), A = API scenario. Green = ok, red = failed, no indicator = no fresh data from the probe agent.",
       "gridPos": {
         "h": 3,
         "w": 4,
@@ -286,7 +286,7 @@
         "type": "prometheus",
         "uid": "prometheus"
       },
-      "description": "Indicators: T, H. T = transport level (TCP), H = application level (HTTP). Green = ok, red = failed, no indicator = no fresh data from the probe agent.",
+      "description": "Indicators: T, H. T = transport level (TCP), H = application level (HTTP), A = API scenario. Green = ok, red = failed, no indicator = no fresh data from the probe agent.",
       "gridPos": {
         "h": 3,
         "w": 4,
@@ -367,7 +367,7 @@
         "type": "prometheus",
         "uid": "prometheus"
       },
-      "description": "Indicators: T, H. T = transport level (TCP), H = application level (HTTP). Green = ok, red = failed, no indicator = no fresh data from the probe agent.",
+      "description": "Indicators: T, H. T = transport level (TCP), H = application level (HTTP), A = API scenario. Green = ok, red = failed, no indicator = no fresh data from the probe agent.",
       "gridPos": {
         "h": 3,
         "w": 4,
@@ -523,7 +523,7 @@
         "type": "prometheus",
         "uid": "prometheus"
       },
-      "description": "Indicators: T, H. T = transport level (TCP), H = application level (HTTP). Green = ok, red = failed, no indicator = no fresh data from the probe agent.",
+      "description": "Indicators: T, H, A. T = transport level (TCP), H = application level (HTTP), A = API scenario. Green = ok, red = failed, no indicator = no fresh data from the probe agent.",
       "gridPos": {
         "h": 3,
         "w": 4,
@@ -554,6 +554,18 @@
           "range": false,
           "legendFormat": "H",
           "refId": "B"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "target_up{micro=\"RST\",check=\"A\",services=~\"(.*,)?YX(,.*)?\"} and on(job) (time() - push_time_seconds{job=\"service_probes\"} < 120)",
+          "instant": true,
+          "range": false,
+          "legendFormat": "A",
+          "refId": "C"
         }
       ],
       "fieldConfig": {
@@ -604,7 +616,7 @@
         "type": "prometheus",
         "uid": "prometheus"
       },
-      "description": "Indicators: T, H. T = transport level (TCP), H = application level (HTTP). Green = ok, red = failed, no indicator = no fresh data from the probe agent.",
+      "description": "Indicators: T, H. T = transport level (TCP), H = application level (HTTP), A = API scenario. Green = ok, red = failed, no indicator = no fresh data from the probe agent.",
       "gridPos": {
         "h": 3,
         "w": 4,
@@ -760,7 +772,7 @@
         "type": "prometheus",
         "uid": "prometheus"
       },
-      "description": "Indicators: T, H. T = transport level (TCP), H = application level (HTTP). Green = ok, red = failed, no indicator = no fresh data from the probe agent.",
+      "description": "Indicators: T, H. T = transport level (TCP), H = application level (HTTP), A = API scenario. Green = ok, red = failed, no indicator = no fresh data from the probe agent.",
       "gridPos": {
         "h": 3,
         "w": 4,
@@ -916,7 +928,7 @@
         "type": "prometheus",
         "uid": "prometheus"
       },
-      "description": "Indicators: T, H. T = transport level (TCP), H = application level (HTTP). Green = ok, red = failed, no indicator = no fresh data from the probe agent.",
+      "description": "Indicators: T, H. T = transport level (TCP), H = application level (HTTP), A = API scenario. Green = ok, red = failed, no indicator = no fresh data from the probe agent.",
       "gridPos": {
         "h": 3,
         "w": 4,
@@ -997,7 +1009,7 @@
         "type": "prometheus",
         "uid": "prometheus"
       },
-      "description": "Indicators: T, H. T = transport level (TCP), H = application level (HTTP). Green = ok, red = failed, no indicator = no fresh data from the probe agent.",
+      "description": "Indicators: T, H. T = transport level (TCP), H = application level (HTTP), A = API scenario. Green = ok, red = failed, no indicator = no fresh data from the probe agent.",
       "gridPos": {
         "h": 3,
         "w": 4,
@@ -1078,7 +1090,7 @@
         "type": "prometheus",
         "uid": "prometheus"
       },
-      "description": "Indicators: T, H. T = transport level (TCP), H = application level (HTTP). Green = ok, red = failed, no indicator = no fresh data from the probe agent.",
+      "description": "Indicators: T, H. T = transport level (TCP), H = application level (HTTP), A = API scenario. Green = ok, red = failed, no indicator = no fresh data from the probe agent.",
       "gridPos": {
         "h": 3,
         "w": 4,
@@ -1159,7 +1171,7 @@
         "type": "prometheus",
         "uid": "prometheus"
       },
-      "description": "Indicators: T, H. T = transport level (TCP), H = application level (HTTP). Green = ok, red = failed, no indicator = no fresh data from the probe agent.",
+      "description": "Indicators: T, H. T = transport level (TCP), H = application level (HTTP), A = API scenario. Green = ok, red = failed, no indicator = no fresh data from the probe agent.",
       "gridPos": {
         "h": 3,
         "w": 4,
@@ -1315,7 +1327,7 @@
         "type": "prometheus",
         "uid": "prometheus"
       },
-      "description": "Indicators: T, H. T = transport level (TCP), H = application level (HTTP). Green = ok, red = failed, no indicator = no fresh data from the probe agent.",
+      "description": "Indicators: T, H. T = transport level (TCP), H = application level (HTTP), A = API scenario. Green = ok, red = failed, no indicator = no fresh data from the probe agent.",
       "gridPos": {
         "h": 3,
         "w": 4,
@@ -1471,7 +1483,7 @@
         "type": "prometheus",
         "uid": "prometheus"
       },
-      "description": "Indicators: T, H. T = transport level (TCP), H = application level (HTTP). Green = ok, red = failed, no indicator = no fresh data from the probe agent.",
+      "description": "Indicators: T, H. T = transport level (TCP), H = application level (HTTP), A = API scenario. Green = ok, red = failed, no indicator = no fresh data from the probe agent.",
       "gridPos": {
         "h": 3,
         "w": 4,
@@ -1552,7 +1564,7 @@
         "type": "prometheus",
         "uid": "prometheus"
       },
-      "description": "Indicators: T, H. T = transport level (TCP), H = application level (HTTP). Green = ok, red = failed, no indicator = no fresh data from the probe agent.",
+      "description": "Indicators: T, H. T = transport level (TCP), H = application level (HTTP), A = API scenario. Green = ok, red = failed, no indicator = no fresh data from the probe agent.",
       "gridPos": {
         "h": 3,
         "w": 4,
@@ -1633,7 +1645,7 @@
         "type": "prometheus",
         "uid": "prometheus"
       },
-      "description": "Indicators: T, H. T = transport level (TCP), H = application level (HTTP). Green = ok, red = failed, no indicator = no fresh data from the probe agent.",
+      "description": "Indicators: T, H. T = transport level (TCP), H = application level (HTTP), A = API scenario. Green = ok, red = failed, no indicator = no fresh data from the probe agent.",
       "gridPos": {
         "h": 3,
         "w": 4,
@@ -1731,6 +1743,6 @@
   "timezone": "browser",
   "title": "Oracle DB Active Sessions",
   "uid": "oracle-db-live",
-  "version": 3,
+  "version": 4,
   "weekStart": ""
 }

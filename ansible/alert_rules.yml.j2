@@ -43,7 +43,7 @@ groups:
           severity: critical
         annotations:
           summary: "Microservice {{ $labels.micro }}: check {{ $labels.check }} failed"
-          description: "Check {{ $labels.check }} (T = transport/TCP, H = application/HTTP) of microservice {{ $labels.micro }} has been failing for over 90 seconds. User services affected: {{ $labels.services }}."
+          description: "Check {{ $labels.check }} (T = transport/TCP, H = application/HTTP, A = API scenario) of microservice {{ $labels.micro }} has been failing for over 90 seconds. User services affected: {{ $labels.services }}."
 
       # ---- Alert 5: heartbeat of the probe agent ----
       - alert: ProbeAgentDead

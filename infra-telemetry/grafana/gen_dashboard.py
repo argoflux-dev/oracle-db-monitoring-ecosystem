@@ -74,7 +74,7 @@ def micro_tile(panel_id, micro, check_names, code, x, y):
     return {
         "id": panel_id, "type": "stat", "title": micro, "datasource": DS,
         "description": "Indicators: " + ", ".join(check_names) +
-                       ". T = transport level (TCP), H = application level (HTTP). Green = ok, red = failed, "
+                       ". T = transport level (TCP), H = application level (HTTP), A = API scenario. Green = ok, red = failed, "
                        "no indicator = no fresh data from the probe agent.",
         "gridPos": {"h": TILE_H, "w": COL_W, "x": x, "y": y},
         "targets": targets,

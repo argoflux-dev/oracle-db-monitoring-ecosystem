@@ -113,6 +113,11 @@ microservices:
         max_redirects: 5
         expect_status: [200]
         expect_text: "Тестирование сервиса"
+      A:
+        type: api            # REST-сценарий: шаги (метод, путь, заголовки, тело) лежат в credentials.yml
+        timeout: 15          # на весь сценарий целиком
+        expect_json_path: status.code
+        expect_json_equals: success
   YRST:
     services: [YX]
     checks:
